@@ -712,8 +712,7 @@ addEventListener('popstate',e=>{const n=e.state?.n||0;if(n>=pile.length)return;c
 let vu=Date.now(),autoOn=false;
 async function auto(min){const libre=()=>S.D&&!CAM&&!S.busy&&!T&&!SONNE&&!roul.doigt&&!roul.el&&!$('#dlg').open&&S.tab!='reglages'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'');
  if(autoOn||document.hidden||!navigator.onLine||Date.now()-vu<min||!libre())return;autoOn=true;const c=S.code,n=NUM;try{const d=await api({action:'lire'});if(libre()&&c==S.code&&n==NUM){recu(d);render()}}catch{if(S.hors&&c==S.code){const un=S.hors=='maj';S.hors='non';if(libre()){render();if(un)toast('Pas de réponse de la feuille. Je montre ton dernier programme et je réessaie tout seul.')}}}autoOn=false;vu=Date.now()}
-const raLu=()=>{if('serviceWorker'in navigator&&!document.hidden)navigator.serviceWorker.getRegistration().then(g=>g?.getNotifications?.()).then(l=>l?.forEach(n=>n.close())).catch(()=>{})};raLu();
-document.addEventListener('visibilitychange',()=>{raLu();auto(60000);if(!document.hidden){envVideos(1);efEnvoi(1)}});addEventListener('online',()=>{efEnvoi(1);auto(0);envVideos(1)});setInterval(()=>{envVideos();efEnvoi();auto(S.hors?10000:300000);envoiRg();raCheck()},15000);
+document.addEventListener('visibilitychange',()=>{auto(60000);if(!document.hidden){envVideos(1);efEnvoi(1)}});addEventListener('online',()=>{efEnvoi(1);auto(0);envVideos(1)});setInterval(()=>{envVideos();efEnvoi();auto(S.hors?10000:300000);envoiRg();raCheck()},15000);
 $('#dlg').addEventListener('close',()=>$('#dlg iframe')?.remove()); // la vidéo s'arrête quand on ferme
 $('#dlg').addEventListener('cancel',e=>{if(S.busy)e.preventDefault()});
 if(S.code)charger();else render();veLit();setTimeout(()=>efEnvoi(1),1500);
