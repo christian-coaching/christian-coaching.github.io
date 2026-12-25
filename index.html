@@ -103,7 +103,10 @@ details table{width:100%;margin-top:8px;border-collapse:collapse}details td{padd
 .film iframe{width:100%;height:58vh;border:0;border-radius:12px;background:#000}
 .duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:14px 0 4px}.duo:empty{display:none}.duo .btn{justify-content:center;padding:0 8px;font-size:15px}.trois{margin-bottom:10px}.trois button{font-size:14px;line-height:1.15;padding:0 4px}.trois [aria-pressed=true]{background:var(--acc);color:var(--on)}.notes{background:var(--s2);border-radius:11px;padding:12px;margin-bottom:12px}.notes p{margin-top:6px}#dlg .seg [aria-pressed=true]{background:var(--acc);color:var(--on)}
 /* bandes que l'on fait glisser au doigt */
-.days,.mois{touch-action:pan-y;user-select:none;-webkit-user-select:none}main{overflow-x:clip}
+.roule{overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;user-select:none;-webkit-user-select:none}.roule::-webkit-scrollbar{display:none}
+.days.roule{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc((100% - 30px)/7)}.days.roule button:nth-child(7n+1){scroll-snap-align:start}
+.mm{display:flex;gap:16px;align-items:flex-start}.mm .mois{flex:0 0 100%;scroll-snap-align:start}
+.retour{display:flex;align-items:center;gap:8px;min-height:44px;margin:-6px 0 8px;padding:0 14px 0 10px;border-radius:10px;background:var(--s1);font-weight:600;font-size:15px}.retour{max-width:100%;text-align:left;line-height:1.2}.retour i{font-style:normal;font-size:19px;color:var(--acc)}
 /* calendrier du mois */
 .mois{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.mois>small{text-align:center;color:var(--mut);font-size:13px;padding:4px 0}
 .mois button{position:relative;min-width:0;min-height:52px;border-radius:10px;font-weight:600;font-size:17px;padding:7px 0 0;display:flex;flex-direction:column;align-items:center;gap:5px;line-height:1.1}
@@ -200,15 +203,27 @@ function reprise(){const n=Object.keys(W).find(plein);if(!n)return;const w=W[n],
 let tt;function toast(m){clearTimeout(tt);$('#toast').innerHTML=`<div class="toast">${esc(m)}</div>`;tt=setTimeout(()=>$('#toast').innerHTML='',4200)}
 const app=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 function installer(){if(app())return'';const u=navigator.userAgent,i=/iPhone|iPad/.test(u),a=/Android/.test(u);if(!i&&!a)return'';return `<details class="card"><summary>Installer l’application sur ce téléphone</summary><p class="sm">${i?'Dans Safari, appuie sur Partager, puis sur « Sur l’écran d’accueil ». Ouvre ensuite l’application depuis son icône et tape ton code.':'Dans Chrome, ouvre le menu en haut à droite, puis « Ajouter à l’écran d’accueil ». Ouvre ensuite l’application depuis son icône et tape ton code.'}</p></details>`}
-function render(){
+/* roulettes : position */
+const roul={t:0,doigt:false,el:null,cible:null};
+const pasR=el=>{const k=el.dataset.act=='mois'?1:7,a=el.children[0],b=el.children[k];return b?b.getBoundingClientRect().left-a.getBoundingClientRect().left:1},rang=el=>Math.round(el.scrollLeft/pasR(el));
+const caler=()=>document.querySelectorAll('.roule').forEach(el=>{el.vu=+el.dataset.i;el.scrollLeft=el.vu*pasR(el)});
+/* touche Retour : la pile des écrans quittés, avec leur jour et leur position */
+let pile=[],ici=null;
+const lieu=p=>[p.tab,p.tab=='seance'?p.ex:p.tab=='repas'?p.mt:p.tab=='progres'?p.pt:''].join('|'),position=()=>({tab:S.tab,date:S.date,k:S.k,ex:S.ex,set:S.set,mt:S.mt,pt:S.pt,pe:S.pe,mois:S.mois});
+const nomLieu=p=>p.tab=='seance'?(p.ex!=null&&jd(plan(p.date)[p.k])?.ex[p.ex]?.n||`Séance du ${dt(p.date).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})}`):p.tab=='repas'?(p.mt=='courses'?'Courses':'Repas'):p.tab=='progres'?({cal:'Calendrier',charges:'Charges',corps:'Corps'}[p.pt]||'Progrès'):p.tab=='bilan'?'Bilan':'Paramètres';
+const change=()=>!!ici&&lieu(position())!=lieu(ici),boutonRetour=()=>{const p=change()?ici:pile.at(-1);return p&&!(S.tab=='seance'&&S.ex!=null&&p.tab=='seance'&&p.ex==null)?`<button class="retour" data-a="retour" data-k="retour"><i aria-hidden="true">←</i>Retour : ${esc(nomLieu(p))}</button>`:''};
+function etape(){const p=position();if(change()){pile.push({...ici,y:avantY});if(pile.length>40)pile.shift();else history.pushState({n:pile.length},'')}ici=p}
+let avantY=0;
+function render(){avantY=scrollY;
  const k=document.activeElement?.dataset?.k;
  if(!S.D){$('#root').innerHTML=`<main class="act"><div class="logo ${S.busy?'tourne':''}">${LOGO}</div><h1>${NOM}</h1>${S.busy?'<p class="mut" role="status">Je cherche ton programme…</p>':`<p class="mut">Entre le code reçu de ton coach.</p>${S.err?`<p class="err" role="alert">${esc(S.err)}</p>`:''}<label class="stack"><span>Code d’activation</span><input class="field code" id="code" maxlength="9" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(S.code||(PONT?'':'DEMO'))}"></label><button class="btn pri" data-a="activate">Relier mon programme</button>${installer()}${PONT?'':'<p class="mut sm">Prototype : le code DEMO ouvre un client fictif.</p>'}`}</main>`;return}
  const v={seance:vSeance,repas:vRepas,progres:vProgres,bilan:vBilan,reglages:vReglages}[S.tab]();
- $('#root').innerHTML=`${S.code=='DEMO'?'<div class="demo">Démonstration : client fictif, rien n’est envoyé au coach</div>':''}<div class="app"><header class="top"><div class="row"><div class="logo mini">${LOGO}</div><div><div class="brand">${NOM}</div><div class="sm qui">${esc(S.D.nom)}</div></div></div><div class="row outils"><button class="sync" data-a="sync" data-k="sync">${ic('sync')}<span>Synchroniser<small>${S.hors=='maj'?'mise à jour…':S.hors?'pas à jour':'à jour '+S.last}</small></span></button><button class="roue" data-a="tab" data-v="reglages" data-k="roue" aria-label="Paramètres" ${S.tab=='reglages'?'aria-current="page"':''}>${ic('roue')}</button></div></header><main>${v}</main></div><nav aria-label="Menu principal">${[['seance','Séance'],['repas','Repas'],['progres','Progrès'],['bilan','Bilan']].map(([i,l])=>`<button data-a="tab" data-v="${i}" data-k="n${i}" ${S.tab==i?'aria-current="page"':''}>${ic(i)}${l}</button>`).join('')}</nav>`;
+ $('#root').innerHTML=`${S.code=='DEMO'?'<div class="demo">Démonstration : client fictif, rien n’est envoyé au coach</div>':''}<div class="app"><header class="top"><div class="row"><div class="logo mini">${LOGO}</div><div><div class="brand">${NOM}</div><div class="sm qui">${esc(S.D.nom)}</div></div></div><div class="row outils"><button class="sync" data-a="sync" data-k="sync">${ic('sync')}<span>Synchroniser<small>${S.hors=='maj'?'mise à jour…':S.hors?'pas à jour':'à jour '+S.last}</small></span></button><button class="roue" data-a="tab" data-v="reglages" data-k="roue" aria-label="Paramètres" ${S.tab=='reglages'?'aria-current="page"':''}>${ic('roue')}</button></div></header>${boutonRetour()}<main>${v}</main></div><nav aria-label="Menu principal">${[['seance','Séance'],['repas','Repas'],['progres','Progrès'],['bilan','Bilan']].map(([i,l])=>`<button data-a="tab" data-v="${i}" data-k="n${i}" ${S.tab==i?'aria-current="page"':''}>${ic(i)}${l}</button>`).join('')}</nav>`;
  if(k){const el=document.querySelector(`[data-k="${CSS.escape(k)}"]`);el&&el.focus({preventScroll:true})}
  after()}
 const reste=()=>!!J()&&plein(cle()),futur=()=>S.date>auj();
-const bande=(sel,act,marque)=>`<div class="row sp sem"><button data-a="${act}" data-v="${plus(sel,-7)}" data-k="${act}prev" aria-label="Semaine précédente">←</button><b>Semaine du ${dt(semaine(sel)[0]).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</b><button data-a="${act}" data-v="${plus(sel,7)}" data-k="${act}next" aria-label="Semaine suivante">→</button></div><div class="days" role="group" aria-label="Date">${semaine(sel).map(i=>`<button data-a="${act}" data-v="${i}" data-k="${act+i}" aria-label="${dl(i)}" class="${i==auj()?'now':''}" aria-pressed="${i==sel}"><small>${JR[nj(i)].slice(0,3)}</small><b>${dt(i).getDate()}</b><small>${marque(i)||'&nbsp;'}</small></button>`).join('')}</div>`;
+const NS=20,titreS=i=>`Semaine du ${dt(i).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}`; // roulette : 20 semaines avant et après le jour choisi
+const bande=(sel,act,marque)=>{const deb=plus(semaine(sel)[0],-7*NS),js=Array.from({length:7*(2*NS+1)},(_,n)=>plus(deb,n));return `<div class="row sp sem"><button data-a="roule" data-v="-1" data-k="${act}prev" aria-label="Semaine précédente">←</button><b>${titreS(semaine(sel)[0])}</b><button data-a="roule" data-v="1" data-k="${act}next" aria-label="Semaine suivante">→</button></div><div class="days roule" role="group" aria-label="Date" data-i="${NS}" data-act="${act}" data-sel="${sel}">${js.map(i=>`<button data-a="${act}" data-v="${i}" data-k="${act+i}" aria-label="${dl(i)}" class="${i==auj()?'now':''}" aria-pressed="${i==sel}"><small>${JR[nj(i)].slice(0,3)}</small><b>${dt(i).getDate()}</b><small>${marque(i)||'&nbsp;'}</small></button>`).join('')}</div>`};
 const marque=i=>P.act[i]?'✓':P.off[i]?.vac&&!plan(i).length?'vac.':P.off[i]&&!P.off[i].vac?'off':S.D.jours.some(j=>faitLe(j,i))?'✓':'';
 function vSeance(){const pl=plan(S.date),d=D(),tot=d.ex.length+d.ca.length,off=P.off[S.date],vide=!pl.some(n=>faitLe(jd(n),S.date)||plein(S.date+'|'+n)),st=d.ex.map(e=>lock(e)?'on':nd(wx(e))==e.s?'on':actif(wx(e))?'part':'').concat(d.ca.map(c=>lockC(c)||wc(c).done?'on':'')),autre=d.d&&d.d.toLowerCase()!=JR[nj(S.date)];
  return `${bande(S.date,'date',marque)}
@@ -265,13 +280,17 @@ let CH=[];const unite=n=>/%/.test(n)?'%':/poids|masse/i.test(n)?'kg':'';
 const mes=()=>{const o={};S.D.corps.forEach(x=>Object.entries(x.m||{Poids:x.w,'% de graisse':x.f}).forEach(([n,v])=>v!=null&&(o[n]??=[]).push([x.d,v])));return o};
 /* ---------- Calendrier : tout ce qui s'est passé un jour donné ---------- */
 function bilanJour(i){const se=S.D.jours.filter(j=>faitLe(j,i)),off=P.off[i];return {se,act:P.act[i],vac:!!off?.vac,off:!!off&&!off.vac,ec:(S.D.ecarts||[]).filter(e=>e.d==i),bi:(S.D.bilans||[]).includes(i),co:S.D.corps.find(c=>c.d==i)}}
-function vMois(st=1){const m=S.mois||auj().slice(0,8)+'01',d=dt(m),nb=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),js=Array.from({length:nb},(_,k)=>plus(m,k)),b=js.map(bilanJour),fait=b.filter(x=>x.se.length||x.act).length,titre=d.toLocaleDateString('fr-FR',{month:'long',year:'numeric'}),
+const moisDe=i=>i.slice(0,8)+'01',moisPlus=(m,n)=>{const d=dt(m);d.setMonth(d.getMonth()+n);return isoD(d)};
+function listeMois(){const fin=moisDe(auj()),d=[...S.D.jours.flatMap(j=>[...j.ex.flatMap(e=>e.h.map(h=>h.d)),...j.ca.flatMap(dsC)]),...Object.keys(P.act)].filter(x=>x&&x<=auj()).sort()[0]||fin,l=[];for(let m=fin;l.length<36&&(m>=moisDe(d)||l.length<2);m=moisPlus(m,-1))l.unshift(m);return l}
+const titreM=m=>maj1(dt(m).toLocaleDateString('fr-FR',{month:'long',year:'numeric'}));
+function vMois(st=1){const ms=listeMois(),cur=ms.includes(S.mois)?S.mois:ms.at(-1),ci=ms.indexOf(cur),
  des=x=>[...x.se.map(j=>j.m),x.act&&'autre activité',x.off&&'jour off',x.vac&&'vacances'].filter(Boolean).join(', ')||'rien de noté',
  pts=x=>(x.se.length?'<i></i>':'')+(x.act?'<i class="a"></i>':'')+(x.off?'<i class="o"></i>':'')+(x.vac?'<i class="v"></i>':''),
- ico=x=>x.se.length?ic(x.se[0].ex.some(e=>su(e,x.i))?'seance':icC(x.se[0].ca[0]?.n||'')):'';
- b.forEach((x,k)=>x.i=js[k]);
- return `<div class="card"><div class="row sp sem"><button data-a="mois" data-v="-1" data-k="moisp" aria-label="Mois précédent">←</button><h2 class="maj">${titre}</h2><button data-a="mois" data-v="1" data-k="moisn" aria-label="Mois suivant" ${m>=auj().slice(0,8)+'01'?'disabled style="opacity:.3"':''}>→</button></div>
- <div class="mois s${st}">${JR.map(j=>`<small>${j.slice(0,3)}</small>`).join('')}${'<span></span>'.repeat(nj(m))}${b.map((x,k)=>`<button data-a="jour" data-v="${x.i}" data-k="j${x.i}" class="${x.i==auj()?'now ':''}${x.i>auj()?'fut ':''}${x.se.length?'fait':''}" aria-label="${dl(x.i)} : ${esc(des(x))}">${k+1}${st==3?`${ico(x)}${x.act||x.off||x.vac?`<span class="pts">${pts({...x,se:[]})}</span>`:''}`:st==2?(x.act||x.off||x.vac?`<span class="pts">${pts({...x,se:[]})}</span>`:''):`<span class="pts">${pts(x)}</span>`}</button>`).join('')}</div>
+ ico=x=>x.se.length?ic(x.se[0].ex.some(e=>su(e,x.i))?'seance':icC(x.se[0].ca[0]?.n||'')):'',
+ page=m=>{const d=dt(m),nb=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),b=Array.from({length:nb},(_,k)=>({...bilanJour(plus(m,k)),i:plus(m,k)}));return {b,h:`<div class="mois s${st}" data-m="${m}" ${m==cur?'':'aria-hidden="true"'}>${JR.map(j=>`<small>${j.slice(0,3)}</small>`).join('')}${'<span></span>'.repeat(nj(m))}${b.map((x,k)=>`<button data-a="jour" data-v="${x.i}" data-k="j${x.i}" ${m==cur?'':'tabindex="-1"'} class="${x.i==auj()?'now ':''}${x.i>auj()?'fut ':''}${x.se.length?'fait':''}" aria-label="${dl(x.i)} : ${esc(des(x))}">${k+1}${st==3?`${ico(x)}${x.act||x.off||x.vac?`<span class="pts">${pts({...x,se:[]})}</span>`:''}`:st==2?(x.act||x.off||x.vac?`<span class="pts">${pts({...x,se:[]})}</span>`:''):`<span class="pts">${pts(x)}</span>`}</button>`).join('')}</div>`}},
+ pp=ms.map(page),b=pp.flatMap(p=>p.b),fait=pp[ci].b.filter(x=>x.se.length||x.act).length;
+ return `<div class="card"><div class="row sp sem"><button data-a="roule" data-v="-1" data-k="moisp" aria-label="Mois précédent" ${ci?'':'disabled style="opacity:.3"'}>←</button><h2>${titreM(cur)}</h2><button data-a="roule" data-v="1" data-k="moisn" aria-label="Mois suivant" ${ci<ms.length-1?'':'disabled style="opacity:.3"'}>→</button></div>
+ <div class="mm roule" data-i="${ci}" data-act="mois">${pp.map(p=>p.h).join('')}</div>
  <div class="leg"><span><i></i>entraînement</span>${b.some(x=>x.act)?'<span><i class="a"></i>autre activité</span>':''}${b.some(x=>x.off)?'<span><i class="o"></i>jour off</span>':''}${b.some(x=>x.vac)?'<span><i class="v"></i>vacances</span>':''}</div></div>
  <p style="margin:16px 2px"><b class="big num">${fait}</b> jour${fait>1?'s':''} d’activité ce mois-ci</p><p class="mut sm" style="margin:0 2px">Touche un jour pour voir ce que tu as fait.</p>`}
 const kilos=l=>Math.round(l.reduce((t,s)=>t+s[0]*s[1],0)).toLocaleString('fr-FR');
@@ -310,8 +329,8 @@ const SONS=['Trompette','Ding de boxe','Jeu vidéo','Douce','Rythme','Compte à 
 const doc=(x,c='')=>btnV(x.u,x.t,c),docs=()=>S.D.docs||[];
 function vReglages(){const p=S.D.profil||{};return `<h1 style="margin-bottom:18px">Paramètres</h1><div class="cols stack"><div class="card stack"><h3>Toi</h3><label class="stack" style="gap:6px"><span>Prénom</span><input class="field" id="prenom" maxlength="40" value="${esc(S.D.nom)}"></label><label class="stack" style="gap:6px"><span>Date de naissance</span><input class="field" type="date" id="naissance" max="${auj()}" value="${esc(p.naissance||'')}"></label><p class="mut sm">Ton coach la verra dans sa feuille.</p><button class="btn pri" data-a="profil">Enregistrer</button></div>
  ${docs().length?`<div class="card stack"><h3>Documents de ton coach</h3>${docs().map(x=>doc(x)).join('')}</div>`:''}<div class="card stack"><h3>Musique de fin de repos</h3><div class="stack" style="gap:8px">${SONS.map((n,i)=>`<button class="son" data-a="son" data-v="${i}" data-k="son${i}" aria-pressed="${SON.i==i}"><span>${n}</span><span class="sm">${SON.i==i?'✓ choisie':i<6?'▶ écouter':''}</span></button>`).join('')}</div><label class="stack" style="gap:6px"><span>Volume</span><input type="range" data-i="vol" min="0.1" max="1" step="0.1" value="${SON.v}"></label></div>
- <div class="card stack"><h3>Code d’activation</h3><p class="mut sm">Ton code dit à l’application quel programme ouvrir. Tu n’as pas besoin d’en changer, sauf si ton coach t’en donne un nouveau.</p><button class="link" style="text-align:left" data-a="delier">Changer de code</button></div>${installer()}</div><p class="mut sm" style="margin-top:20px">Version 1.3.1</p>`}
-function after(){if(S.tab=='progres')CH.forEach(c=>chart(...c))}
+ <div class="card stack"><h3>Code d’activation</h3><p class="mut sm">Ton code dit à l’application quel programme ouvrir. Tu n’as pas besoin d’en changer, sauf si ton coach t’en donne un nouveau.</p><button class="link" style="text-align:left" data-a="delier">Changer de code</button></div>${installer()}</div><p class="mut sm" style="margin-top:20px">Version 1.3.2</p>`}
+function after(){caler();if(S.tab=='progres')CH.forEach(c=>chart(...c));etape()}
 /* ---------- Musiques, fabriquées par l'application ---------- */
 let ac,sortie,garde=null;
 function prepSon(){try{ac??=new(window.AudioContext||window.webkitAudioContext)();if(ac.state=='suspended')ac.resume()}catch{}}
@@ -381,7 +400,7 @@ function garder(suite){const m=S.D&&S.tab=='repas'&&S.mt=='jour'?echJ().m:{},l=O
 const A={
  activate(){const c=$('#code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<4){S.err='Entre le code complet.';return render()}S.code=c;charger()},
  tab(v){if(v!='repas'&&garder(()=>A.tab(v)))return;S.tab=v;render();scrollTo(0,0)},date(v){allerA(v)},lequel(v){allerA(S.date,+v)},bdate(v){B.date=v;save();render()},
- ex(v){S.ex=+v;const x=wx(ex());S.set=Math.max(0,x.sets.findIndex(s=>!s.done));S.plie=x.ws.length>0&&(x.ws.every(z=>z.done)||nd(x)>0);render();if(innerWidth<900)scrollTo(0,0)},back(){S.ex=null;render()},set(v){S.set=+v;render()},
+ ex(v){S.ex=+v;const x=wx(ex());S.set=Math.max(0,x.sets.findIndex(s=>!s.done));S.plie=x.ws.length>0&&(x.ws.every(z=>z.done)||nd(x)>0);render();if(innerWidth<900)scrollTo(0,0)},back(){const p=pile.at(-1);if(p&&p.tab=='seance'&&p.ex==null&&p.date==S.date)return history.back();S.ex=null;render()},set(v){S.set=+v;render()},
  inc(p,b,s=1){const e=ex(),x=wx(e).sets[S.set];x[p]=Math.max(p=='kg'?0:1,+(x[p]+s).toFixed(2));x.t=1;save();render()},dec(p){A.inc(p,0,-1)},
  valid(){const e=ex(),x=wx(e),i=S.set,was=x.sets[i].done;x.sets[i].done=true;const n=x.sets.findIndex(s=>!s.done),l=prec(e),p=l?.s[i]||l?.s.at(-1);
   if(n>=0){if(!was&&!x.sets[n].t&&(!p||p[1]!=x.sets[i].kg))x.sets[n].kg=x.sets[i].kg;S.set=n}S.plie=x.ws.length>0;
@@ -453,12 +472,14 @@ const A={
  swap(v){const [i,j]=v.split('-'),o=S.D.repas[i].f[j],c=repas()[i].f[j].a;dlg(`<div class="stack"><h2>Remplacer ${esc(o.a)}</h2><p class="mut">Quantités recalculées pour garder les mêmes calories.</p><div>${alts(o.a,o.g).map(([a,g])=>`<button class="opt" data-a="pick" data-v="${v}" data-f="${esc(a)}" data-g="${g}"><span>${esc(a)}${a==c?' <span class="mut sm">(actuel)</span>':''}</span><b class="num">${fr(g)} g</b></button>`).join('')}</div><button class="btn" data-a="close">Annuler</button></div>`)},
  pick(v,b){const [i,j]=v.split('-'),o=S.D.repas[i].f[j];const q=echJ(),g=R.swap[v],f=b.dataset.f;if(g&&g.o==o.a&&g.g0==o.g?g.a==f:f==o.a)delete q.m[v];else q.m[v]=f==o.a?0:{o:o.a,g0:o.g,a:f,g:+b.dataset.g};q.vu=0;save();$('#dlg').close();render()},
  pt(v){S.pt=v;render()},jour(v){vJour(v)},jourOuvrir(v){$('#dlg').close();S.tab='seance';allerA(v);scrollTo(0,0)},
- mois(v){const d=dt(S.mois||auj().slice(0,8)+'01');d.setMonth(d.getMonth()+ +v);S.mois=isoD(d);render()},rate(v,b){const q=b.dataset.q;if(q=='diete'){B.man=true;B.auto=false}const e=b.dataset.e;if(B.notes[q]==v&&(e==null||B.ec==e)){delete B.notes[q];if(e!=null)B.ec=null}else{B.notes[q]=+v;if(e!=null)B.ec=+e}save();render()},bnew(){bsent=false;render()},
+ mois(v){S.mois=v;render()},
+ roule(v,b){const el=b.closest('.sem').nextElementSibling;roul.cible=Math.max(0,Math.min(el.children.length-1,(roul.cible??rang(el))+ +v));el.scrollTo({left:roul.cible*pasR(el),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},
+ retour(){if(pile.length)history.back()},rate(v,b){const q=b.dataset.q;if(q=='diete'){B.man=true;B.auto=false}const e=b.dataset.e;if(B.notes[q]==v&&(e==null||B.ec==e)){delete B.notes[q];if(e!=null)B.ec=null}else{B.notes[q]=+v;if(e!=null)B.ec=+e}save();render()},bnew(){bsent=false;render()},
  bsend(){echange({action:'bilan',date:B.date,notes:B.notes,ca:caEnvoi(),cm:B.cm},'J’envoie ton bilan…',d=>{recu(d);B={date:auj(),notes:{},ca:'',cm:''};bsent=true;pret('Bilan envoyé')})},
  profil(){const prenom=$('#prenom').value.trim(),naissance=$('#naissance').value;echange({action:'profil',prenom,naissance},'J’enregistre…',d=>{recu(d);pret('C’est enregistré')})},
  son(v){SON.i=+v;save();render();jouer()},
  delier(){dlg(`<div class="stack"><h2>Changer de code ?</h2><p>${Object.keys(W).some(plein)?'Une séance n’est pas encore envoyée : elle sera effacée. ':''}Il faudra entrer un code pour rouvrir un programme.</p><button class="btn" data-a="delierOk">Changer de code</button><button class="btn pri" data-a="close">Garder mon programme</button></div>`)},
- delierOk(){W={};P={days:{},off:{},vac:[],act:{}};EC={};R={date:'',done:{},swap:{},bought:{},v13:1};B={date:auj(),notes:{},ca:'',cm:''};bsent=false;S.tab='seance';S.date=auj();S.k=0;S.ex=null;demo=null;save();LS.set('code',null);LS.set('copie',null);S.hors='';S.D=null;S.code='';stopT();$('#dlg').close();render()}};
+ delierOk(){W={};P={days:{},off:{},vac:[],act:{}};EC={};R={date:'',done:{},swap:{},bought:{},v13:1};B={date:auj(),notes:{},ca:'',cm:''};bsent=false;S.tab='seance';S.date=auj();S.k=0;S.ex=null;demo=null;save();LS.set('code',null);LS.set('copie',null);S.hors='';S.D=null;pile=[];ici=null;S.code='';stopT();$('#dlg').close();render()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(SONNE)stopT();if(tenu){tenu=false;return}if(b&&!b.disabled){if(b.dataset.a=='film'&&PUB[idV(b.dataset.v)])e.preventDefault();prepSon();A[b.dataset.a](b.dataset.v,b)}});
 /* rester appuyé sur + ou − : la valeur défile */
 let tenu=false,ta,ti;const lache=()=>{clearTimeout(ta);clearInterval(ti)};
@@ -470,18 +491,22 @@ document.addEventListener('input',e=>{const t=e.target,i=t.dataset.i;if(i=='note
 document.addEventListener('change',e=>{const t=e.target,i=t.dataset.i;if(i=='pe'){S.pe=t.value;render()}if(i=='pm'){S.pm=t.value;render()}if(i=='vol'){SON.v=+t.value;save();jouer()}if(i=='val'){const s=wx(D().ex[S.ex]).sets[S.set];t.value=String(s[t.dataset.v]).replace('.',',');if(t.dataset.v=='kg'&&S.set==0)render()}});
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>S.D&&after(),150)});
 addEventListener('beforeunload',e=>{if(Object.keys(W).some(plein))e.preventDefault()});
-/* glisser au doigt sur les jours ou sur le mois : pareil que les flèches juste au-dessus */
-let gl=null,glisse=0;
-const glFin=(e,ok)=>{const g=gl;if(!g||e.pointerId!=g.id)return;gl=null;if(!g.on)return;glisse=Date.now();const dx=e.clientX-g.x,s=dx<0?1:-1,b=g.el.previousElementSibling?.querySelectorAll('button')[s>0?1:0],c=g.el.classList.contains('mois')?'.mois':'.days',calme=matchMedia('(prefers-reduced-motion:reduce)').matches;g.el.style.transform='';
- if(ok&&Math.abs(dx)>45&&b&&!b.disabled){b.click();if(!calme)$(c)?.animate([{transform:`translateX(${s*70}%)`,opacity:.2},{transform:'none',opacity:1}],{duration:200,easing:'ease-out'})}
- else if(!calme)g.el.animate([{transform:`translateX(${dx}px)`},{transform:'none'}],{duration:150})};
-document.addEventListener('pointerdown',e=>{const el=e.target.closest('.days,.mois');gl=el&&e.isPrimary&&!e.button?{el,id:e.pointerId,x:e.clientX,y:e.clientY}:null});
-document.addEventListener('pointermove',e=>{if(!gl||e.pointerId!=gl.id)return;const dx=e.clientX-gl.x,dy=e.clientY-gl.y;if(!gl.on){if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){gl=null;return}if(Math.abs(dx)<10)return;gl.on=1}gl.el.style.transform=`translateX(${dx}px)`});
-document.addEventListener('pointerup',e=>glFin(e,1));document.addEventListener('pointercancel',e=>glFin(e,0));
-document.addEventListener('click',e=>{if(e.isTrusted&&Date.now()-glisse<350){glisse=0;e.stopPropagation();e.preventDefault()}},true); // lever le doigt n'ouvre pas le jour
+/* roulettes (jours et mois) : c'est le défilement du téléphone, avec son élan. On ne redessine l'écran qu'une fois la roulette arrêtée. */
+document.addEventListener('scroll',e=>{const el=e.target;if(!el.classList?.contains('roule'))return;const i=rang(el);
+ if(el.vu!=i){el.vu=i;const h=el.previousElementSibling.children[1];h.textContent=el.dataset.act=='mois'?titreM(el.children[i].dataset.m):titreS(el.children[7*i].dataset.v)}
+ poser_(el)},true);
+const poser_=el=>{clearTimeout(roul.t);roul.el=el;roul.t=setTimeout(()=>{if(roul.doigt)return;const i=rang(el),d=i-el.dataset.i;roul.el=roul.cible=null;if(!d||!el.isConnected)return;el.dataset.act=='mois'?A.mois(el.children[i].dataset.m):A[el.dataset.act](plus(el.dataset.sel,7*d))},130)};
+document.addEventListener('touchstart',e=>{roul.doigt=true;if(e.target.closest?.('.roule'))roul.cible=null},{passive:true});
+for(const n of ['touchend','touchcancel'])document.addEventListener(n,e=>{roul.doigt=e.touches.length>0;if(roul.el&&!roul.doigt)poser_(roul.el)},{passive:true});
+/* flèche du téléphone : même chemin que la touche Retour */
+history.replaceState({n:0},'');
+addEventListener('popstate',e=>{const n=e.state?.n||0;if(n>=pile.length)return;const d=$('#dlg'),reste=()=>history.pushState({n:pile.length},'');
+ if(S.busy)return reste();if(d.open){d.close();return reste()}
+ if(garder(()=>history.back()))return reste();
+ let p;while(pile.length>n)p=pile.pop();ici=p;const {y,...s}=p;Object.assign(S,s);if(S.ex!=null&&!D()?.ex[S.ex])S.ex=null;render();scrollTo(0,y)});
 /* synchronisation automatique : au retour dans l'application et toutes les 5 minutes, sans déranger */
 let vu=Date.now(),autoOn=false;
-async function auto(min){const libre=()=>S.D&&!S.busy&&!T&&!SONNE&&!$('#dlg').open&&S.tab!='reglages'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'');
+async function auto(min){const libre=()=>S.D&&!S.busy&&!T&&!SONNE&&!roul.doigt&&!roul.el&&!$('#dlg').open&&S.tab!='reglages'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'');
  if(autoOn||document.hidden||!navigator.onLine||Date.now()-vu<min||!libre())return;autoOn=true;const c=S.code,n=NUM;try{const d=await api({action:'lire'});if(libre()&&c==S.code&&n==NUM){recu(d);render()}}catch{if(S.hors&&c==S.code){const un=S.hors=='maj';S.hors='non';if(libre()){render();if(un)toast('Pas de réponse de la feuille. Je montre ton dernier programme et je réessaie tout seul.')}}}autoOn=false;vu=Date.now()}
 document.addEventListener('visibilitychange',()=>auto(60000));addEventListener('online',()=>auto(0));setInterval(()=>auto(S.hors?10000:300000),15000);
 $('#dlg').addEventListener('close',()=>$('#dlg iframe')?.remove()); // la vidéo s'arrête quand on ferme
