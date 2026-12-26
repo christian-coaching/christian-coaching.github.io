@@ -146,9 +146,15 @@ nav.n5{grid-template-columns:repeat(5,1fr)}
 @media(min-width:900px){.home .app{padding-left:32px}nav.n5{grid-template-columns:1fr}}
 .rap{text-align:center;justify-items:center}.rap>*{width:100%}.rap .ro{width:76px;height:76px;border-radius:50%;background:var(--s2);color:var(--acc);display:grid;place-items:center;margin:0 auto}.rap .ro svg{width:40px;height:40px}.rap .gd{font-size:20px;font-weight:700}.rap hr{border:0;border-top:1px solid var(--line);margin:4px 0}.rap .btn{justify-content:center;text-align:center}.rap .link{text-align:center}
 @media(max-height:700px){.rap .ro{width:56px;height:56px}.rap .ro svg{width:30px;height:30px}.lg svg{width:64px;height:64px}.lg h1{font-size:28px}.tu{min-height:118px;padding:12px 14px}.tu svg{width:38px;height:38px}}
+/* !important : le logo tourne et l'écran s'efface même si le téléphone réduit les animations */
+#ouv{position:fixed;inset:0;z-index:99999;background:var(--bg);visibility:hidden;opacity:0;pointer-events:none}
+#ouv.va{visibility:visible;opacity:1;pointer-events:auto;animation:ouvF .3s 1.5s linear forwards!important}#ouv.va .logo svg{animation:r 1.4s linear infinite!important}
+@keyframes ouvF{to{opacity:0;visibility:hidden;pointer-events:none}}
 </style>
 </head>
 <body>
+<!-- Ouverture : toujours la même. Elle est dans la page elle-même et s'efface toute seule, même si le reste a un souci. -->
+<div id="ouv" class="va"><div class="act"><div class="logo"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><g transform="translate(10 0)"><g fill="none" stroke-linecap="round"><path d="M287.2 122.4A108 108 0 1 0 287.2 297.6" stroke="var(--acc)" stroke-width="42"/><path d="M375.2 214.4A108 108 0 1 0 375.2 389.6" stroke="#0F1113" stroke-width="60"/><path d="M375.2 214.4A108 108 0 1 0 375.2 389.6" stroke="#F3F1EA" stroke-width="42"/></g></g></svg></div><h1>Christian Coaching</h1><p class="mut">Ton programme, tes progrès</p></div></div>
 <div id="root"></div><div id="timer"></div><div id="yt"></div><div id="cam"></div><div id="toast" role="status" aria-live="polite"></div><dialog id="dlg"></dialog>
 <script>
 const LOGO=`<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><g transform="translate(10 0)"><g fill="none" stroke-linecap="round"><path d="M287.2 122.4A108 108 0 1 0 287.2 297.6" stroke="var(--acc)" stroke-width="42"/><path d="M375.2 214.4A108 108 0 1 0 375.2 389.6" stroke="#0F1113" stroke-width="60"/><path d="M375.2 214.4A108 108 0 1 0 375.2 389.6" stroke="#F3F1EA" stroke-width="42"/></g></g></svg>`;
@@ -254,8 +260,10 @@ function recu(d,copie){if(!DEMO())d=efMes().reduce((x,v)=>applique(x,v.q),d);S.D
  for(const c in W){const w=W[c],j=jd(w.jour);if(!j){delete W[c];continue}for(const n in w.ex){const e=j.ex.find(e=>e.n==n);if(!e||!actif(w.ex[n]))delete w.ex[n]}}
  P.vac.forEach(v=>v.au>=auj()&&retour(v)); // une séance faite en vacances ne revient pas au retour
  if(S.ex!=null&&!D().ex[S.ex])S.ex=null}
-async function charger(){const c=S.D?null:LS.get('copie');if(c&&c.code==S.code)try{recu(c.d,1);render();auto(0);if(!fete())reprise();return}catch{S.D=null;LS.set('copie',null)}
- S.busy=true;S.err='';render();try{recu(await api({action:'lire'}));LS.set('code',S.code);S.busy=false;render();if(!fete())reprise()}catch(e){S.busy=false;S.err=e.message;render()}}
+/* L'ouverture dure 1,8 seconde. Les fenêtres (rappel, séance à envoyer, anniversaire) attendent qu'elle soit finie. */
+let OUV=true,ouvT=0,ouvert;const ouvre=()=>{const o=$('#ouv');OUV=true;clearTimeout(ouvT);o.classList.remove('va');void o.offsetWidth;o.classList.add('va');return ouvert=new Promise(ok=>ouvT=setTimeout(()=>{o.classList.remove('va');OUV=false;ok()},1800))};ouvre();
+async function charger(){const c=S.D?null:LS.get('copie');if(c&&c.code==S.code)try{recu(c.d,1);render();auto(0);await ouvert;if(!fete())reprise();return}catch{S.D=null;LS.set('copie',null)}
+ S.busy=true;S.err='';render();try{recu(await api({action:'lire'}));LS.set('code',S.code);S.busy=false;render();await ouvert;if(!fete())reprise()}catch(e){S.busy=false;S.err=e.message;render()}}
 function fete(){const n=S.D.profil?.naissance;if(!n||n.slice(5)!=auj().slice(5)||LS.get('fete')==auj().slice(0,4))return false;LS.set('fete',auj().slice(0,4));dlg(`<div class="stack mid"><div class="logo">${LOGO}</div><h1>Joyeux anniversaire${S.D.nom?', '+esc(S.D.nom):''} !</h1><p>Christian Coaching te souhaite une belle journée.</p><button class="btn pri full" data-a="merci">Merci</button></div>`);return true}
 /* À la réouverture : séance validée mais jamais envoyée */
 function reprise(){const n=Object.keys(W).find(plein);if(!n)return;const w=W[n],k=Object.values(w.ex).reduce((t,x)=>t+nd(x),0);
@@ -480,7 +488,7 @@ const SONS=['Trompette','Ding de boxe','Jeu vidéo','Douce','Rythme','Compte à 
 const doc=(x,c='')=>btnV(x.u,x.t,c),docs=()=>S.D.docs||[];
 function vReglages(){const p=S.D.profil||{};return `<h1 style="margin-bottom:18px">Paramètres</h1><div class="cols stack"><div class="card stack"><h3>Toi</h3><label class="stack" style="gap:6px"><span>Prénom</span><input class="field" id="prenom" maxlength="40" value="${esc(S.D.nom)}"></label><label class="stack" style="gap:6px"><span>Date de naissance</span><input class="field" type="date" id="naissance" max="${auj()}" value="${esc(p.naissance||'')}"></label><p class="mut sm">Ton coach la verra dans sa feuille.</p><button class="btn pri" data-a="profil">Enregistrer</button></div>
  ${docs().length?`<div class="card stack"><h3>Documents de ton coach</h3>${docs().map(x=>doc(x)).join('')}</div>`:''}<div class="card stack"><h3>Musique de fin de repos</h3><div class="stack" style="gap:8px">${SONS.map((n,i)=>`<button class="son" data-a="son" data-v="${i}" data-k="son${i}" aria-pressed="${SON.i==i}"><span>${n}</span><span class="sm">${SON.i==i?'✓ choisie':i<6?'▶ écouter':''}</span></button>`).join('')}</div><label class="stack" style="gap:6px"><span>Volume</span><input type="range" data-i="vol" min="0.1" max="1" step="0.1" value="${SON.v}"></label></div>
- ${cRappel()}<div class="card stack"><h3>Code d’activation</h3><p class="mut sm">Ton code dit à l’application quel programme ouvrir. Tu n’as pas besoin d’en changer, sauf si ton coach t’en donne un nouveau.</p><button class="link" style="text-align:left" data-a="delier">Changer de code</button></div>${installer()}</div><p class="mut sm" style="margin-top:20px">Version 2.0.7</p>`}
+ ${cRappel()}<div class="card stack"><h3>Code d’activation</h3><p class="mut sm">Ton code dit à l’application quel programme ouvrir. Tu n’as pas besoin d’en changer, sauf si ton coach t’en donne un nouveau.</p><button class="link" style="text-align:left" data-a="delier">Changer de code</button></div>${installer()}</div><p class="mut sm" style="margin-top:20px">Version 2.0.8</p>`}
 function after(){caler();if(S.tab=='progres')CH.forEach(c=>chart(...c));etape()}
 /* ---------- Musiques, fabriquées par l'application ---------- */
 let ac,sortie,garde=null;
@@ -600,7 +608,7 @@ function rapHtml(x){const i=isoD(new Date(x.t)),m=x.m,b=(a,v,l,p)=>`<button clas
   if(rg)return carte('repas',q,sous('Un seul toucher et c’est noté.'),br()+'<button class="link" data-a="close">Plus tard</button>');
   return carte('cloche','Tout est noté',sous('Il ne te reste rien à faire pour ce rappel.'),vu)}
  return carte('cloche','Message',`<p>${esc(m)}</p>`,vu)}
-function rapMontre(){if(!RAP||!S.D||S.busy||CAM||document.hidden||$('#dlg').open)return;const x=RAP;RAP=null;rapVu=x;dlg(rapHtml(x))}
+function rapMontre(){if(!RAP||OUV||!S.D||S.busy||CAM||document.hidden||$('#dlg').open)return;const x=RAP;RAP=null;rapVu=x;dlg(rapHtml(x))}
 let rapVu=null;
 function rapMaj(){if($('#rap')&&rapVu){const h=rapHtml(rapVu),t=document.createElement('div');t.innerHTML=h;if(t.innerHTML!=$('#dlg').innerHTML)$('#dlg').innerHTML=h}}
 function dlg(h){const d=$('#dlg');d.innerHTML=h;d.open||d.showModal();d.scrollTop=0}
@@ -803,6 +811,8 @@ addEventListener('popstate',e=>{const n=e.state?.n||0;if(n>=pile.length)return;c
 let vu=Date.now(),autoOn=false;
 async function auto(min){const libre=()=>S.D&&!CAM&&!S.busy&&!T&&!SONNE&&!roul.doigt&&!roul.el&&(!$('#dlg').open||$('#rap'))&&S.tab!='reglages'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'');
  if(autoOn||document.hidden||!navigator.onLine||Date.now()-vu<min||!libre())return;autoOn=true;const c=S.code,n=NUM;try{const d=await api({action:'lire'});if(libre()&&c==S.code&&n==NUM){const a=rdvs().map(rk).join(),ar=!!S.D.rdvs;recu(d);render();rapMaj();const b=rdvs();if(ar&&b.map(rk).join()!=a&&a+b.length)toast(b.some(r=>!a.split(',').includes(rk(r)))?`Rendez-vous avec ton coach : ${rdT(b.find(r=>!a.split(',').includes(rk(r))))}.`:'Ton coach a annulé un rendez-vous.')}}catch{if(S.hors&&c==S.code){const un=S.hors=='maj';S.hors='non';if(libre()){render();if(un)toast('Pas de réponse de la feuille. Je montre ton dernier programme et je réessaie tout seul.')}}}autoOn=false;vu=Date.now()}
+/* Android garde l'application en mémoire : revenir sur l'accueil montre la même ouverture. Jamais au milieu d'une séance ou d'une saisie. */
+let parti=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){parti=Date.now();return}if(parti&&Date.now()-parti>3000&&S.D&&S.tab=='accueil'&&!S.busy&&!CAM&&!T&&!SONNE&&!$('#dlg').open)ouvre().then(rapMontre);parti=0});
 document.addEventListener('visibilitychange',()=>{auto(60000);if(!document.hidden){clLis();envVideos(1);efEnvoi(1)}});addEventListener('online',()=>{efEnvoi(1);auto(0);envVideos(1)});setInterval(()=>{envVideos();efEnvoi();auto(S.hors?10000:300000);envoiRg();raCheck();rapMontre()},15000);
 $('#dlg').addEventListener('close',()=>{$('#dlg iframe')?.remove();rapMontre()}); // la vidéo s'arrête quand on ferme
 $('#dlg').addEventListener('cancel',e=>{if(S.busy)e.preventDefault()});
