@@ -11,6 +11,9 @@ self.addEventListener('fetch',e=>{const q=e.request,u=new URL(q.url);if(q.method
  e.waitUntil(net.catch(()=>{}));
  e.respondWith(Promise.race([net,new Promise((_,non)=>setTimeout(non,4000))]).catch(async()=>await copie()||net))});
 /* Rappel du jour : affiché même si l'application est fermée. On touche, l'application s'ouvre. */
-self.addEventListener('push',e=>{let m='Il te reste quelque chose à noter aujourd’hui.';try{m=e.data.text()||m}catch{}
- e.waitUntil(self.registration.showNotification('Christian Coaching',{body:m,icon:'icone-192.png',tag:'rappel',renotify:true,lang:'fr'}))});
-self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(l=>{const c=l.find(c=>c.url.startsWith(PAGE));return c?c.focus():self.clients.openWindow(PAGE)}))});
+/* Les 10 derniers messages sont gardés sur le téléphone, pour la cloche de l'application. */
+const MSG=PAGE+'messages.json',lireM=()=>caches.open('messages').then(c=>c.match(MSG)).then(r=>r?r.json():[]);
+const garderM=async l=>{await (await caches.open('messages')).put(MSG,new Response(JSON.stringify(l.slice(0,10))));(await self.clients.matchAll({type:'window',includeUncontrolled:true})).forEach(c=>c.postMessage('messages'))};
+self.addEventListener('push',e=>{const t=Date.now();let m='Il te reste quelque chose à noter aujourd’hui.';try{m=e.data.text()||m}catch{}
+ e.waitUntil(lireM().then(l=>garderM([{t,m},...l])).catch(()=>{}).then(()=>self.registration.showNotification('Christian Coaching',{body:m,icon:'icone-192.png',tag:/rendez-vous/i.test(m)?'rdv':'rappel',renotify:true,lang:'fr',data:{t}})))});
+self.addEventListener('notificationclick',e=>{const t=e.notification.data?.t;e.notification.close();e.waitUntil(lireM().then(l=>garderM(l.map(x=>x.t==t?{...x,lu:1}:x))).catch(()=>{}));e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(l=>{const c=l.find(c=>c.url.startsWith(PAGE));return c?c.focus():self.clients.openWindow(PAGE)}))});
