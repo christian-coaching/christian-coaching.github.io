@@ -71,6 +71,9 @@ select.field{appearance:auto}
 .meter{height:10px;background:var(--s2);border-radius:6px;overflow:hidden}.meter i{display:block;height:100%;background:var(--acc)}
 .rate{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}.rate button{min-height:52px;border-radius:10px;background:var(--s2);font-weight:700;font-size:18px}.rate [aria-pressed=true]{background:var(--acc);color:var(--on)}
 dialog{width:min(520px,calc(100% - 24px));max-height:86vh;border:1px solid var(--line);border-radius:18px;background:var(--s1);color:var(--ink);padding:20px}dialog::backdrop{background:#000b}
+/* un formulaire ouvert : la page derrière est bloquée, seul le formulaire suit le doigt */
+html:has(dialog[open]){overflow:hidden}dialog{overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
+
 .opt{width:100%;min-height:52px;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line)}
 .vid{aspect-ratio:16/9;background:var(--bg);border-radius:12px;display:grid;place-items:center;text-align:center;padding:16px}
 .toast{position:fixed;z-index:9;top:14px;left:12px;right:12px;max-width:460px;margin:auto;background:var(--ink);color:#14161A;border-radius:12px;padding:13px 16px;font-weight:600}
