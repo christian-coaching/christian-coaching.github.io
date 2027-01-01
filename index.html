@@ -321,7 +321,7 @@ function render(){avantY=scrollY;if(S.autre&&(S.tab!='seance'||S.date!=S.autre.d
  if(k){const el=document.querySelector(`[data-k="${CSS.escape(k)}"]`);el&&el.focus({preventScroll:true})}
  after()}
 const reste=()=>!!J()&&plein(cle()),futur=()=>S.date>auj();
-const VERSION='3.6.3',NS=20,titreS=i=>`Semaine du ${dt(i).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}`; // roulette : 20 semaines avant et après le jour choisi
+const VERSION='3.6.4',NS=20,titreS=i=>`Semaine du ${dt(i).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}`; // roulette : 20 semaines avant et après le jour choisi
 const rvLe=i=>(S.D.rdvs||[]).filter(r=>r.d==i),/* sous la date : ✓ si le jour est réglé (séance faite, ou repos pris), puis RDV, puis le mot */
  reglé=(i,m)=>m=='✓'||m=='repos'&&i<=auj()&&(!!P.off[i]?.re||i>=debutM()),
  sousDate=(i,m)=>[[reglé(i,m)?'<span class="f">✓</span>':'',rvLe(i).length?'<span class="r">RDV</span>':''].filter(Boolean).join(' '),m=='✓'?'':m].filter(Boolean).join('<br>')||'&nbsp;';
@@ -383,7 +383,7 @@ function vEx(){const e=D().ex[S.ex],L=lock(e),x=wx(e),l=prec(e),t=du(e),s=x.sets
  return `<div class="stack"><button class="link back" data-a="back" style="justify-self:start">← Tous les exercices</button>
  <h2>${esc(e.n)}</h2><div class="repos"><span>Repos prévu</span><b class="num">${mmss(rp(e))}</b><button data-a="repos" data-k="repos">Modifier</button></div>
  ${/^[\d'’":\s]*$/.test(e.pt||'')?'':`<p class="mut sm">Consigne du coach : ${esc(e.pt)}</p>`}
- ${e.video||!futur()?`<div class="duo" style="margin:0">${e.video?btnV(e.video,'Vidéo du coach'):''}${futur()?'':'<button class="btn" data-a="camera" data-k="camera">Me filmer</button>'}</div>`:''}
+ <div class="duo" style="margin:0">${e.video?btnV(e.video,'Vidéo du coach'):''}<button class="btn" data-a="camera" data-k="camera">Me filmer</button></div>
  <div id="envE">${envE(e.n)}</div>${btnM()}
  <div class="facts"><div><b class="num">${esc(but(e))}</b><span>Objectif</span></div><div><b class="num">${l?fr(top_(l))+' kg':'–'}</b><span>Dernière fois</span></div><div><b class="num">${best!=null?fr(best)+' kg':'–'}</b><span>Record</span></div></div>
  ${pr.length>1?`<p class="mut sm">Progression : ${fr(top_(pr[0]))} kg puis ${fr(top_(pr[1]))} kg.</p>`:''}
@@ -577,7 +577,7 @@ async function camFlux(){const c=CAM;camStop(c);if(c.url)URL.revokeObjectURL(c.u
   if(CAM!=c||c.etat!='attente')return f.getTracks().forEach(t=>t.stop());c.flux=f;c.etat='vue';camVue()}
  catch(e){if(CAM!=c)return;c.etat='erreur';c.err=e.name=='NotAllowedError'?'La caméra n’est pas autorisée. Dans les réglages du téléphone, autorise la caméra pour cette application, puis réessaie.':e.name=='NotFoundError'?'Aucune caméra trouvée.':e.name=='NotReadableError'?'La caméra est déjà utilisée par une autre application. Ferme-la, puis réessaie.':e.message;camVue()}}
 function camVue(){const c=CAM,h=`<div class="haut"><b>${esc(c.ex)}</b><span class="temps num" id="camT" hidden></span><button class="btn" data-a="camFermer" id="camX">Fermer</button></div>`;
- $('#cam').innerHTML=`<div class="cam" role="dialog" aria-label="Me filmer">${c.etat=='revoir'?`<div class="haut"><h2>Ta vidéo est prête</h2></div><div class="stack revoir"><video src="${c.url}" controls playsinline loop></video><label class="stack" style="gap:6px"><span>Un mot pour ton coach (facultatif)</span><textarea id="camM" rows="2" maxlength="500" placeholder="Mon dos est bien droit ?">${esc(c.mot)}</textarea></label><button class="btn pri" data-a="camEnvoi">Envoyer à mon coach</button><div class="duo"><button class="btn" data-a="camRefaire">Refaire</button><button class="btn" data-a="camEffacer">Effacer</button></div><p class="mut sm">Seuls ton coach et les personnes qui gèrent l’application peuvent la voir. Elle est effacée après 30 jours.</p></div>`
+ $('#cam').innerHTML=`<div class="cam" role="dialog" aria-label="Me filmer">${c.etat=='revoir'?`<div class="haut"><h2>Ta vidéo est prête</h2></div><div class="stack revoir"><video src="${c.url}" controls playsinline loop></video><label class="stack" style="gap:6px"><span>Un mot pour ton coach (facultatif)</span><textarea id="camM" rows="2" maxlength="500" placeholder="Mon dos est bien droit ?">${esc(c.mot)}</textarea></label>${c.date!=S.date?'<p class="mut sm">Ta vidéo portera la date d’aujourd’hui.</p>':''}<button class="btn pri" data-a="camEnvoi">Envoyer à mon coach</button><div class="duo"><button class="btn" data-a="camRefaire">Refaire</button><button class="btn" data-a="camEffacer">Effacer</button></div><p class="mut sm">Seuls ton coach et les personnes qui gèrent l’application peuvent la voir. Elle est effacée après 30 jours.</p></div>`
  :c.etat=='erreur'?`${h}<div class="stack" style="padding:20px"><p class="err" role="alert">${esc(c.err)}</p><button class="btn pri" data-a="camRefaire">Réessayer</button></div>`
  :`${h}<video id="camV" class="${c.cote=='user'?'miroir':''}" autoplay muted playsinline></video><div class="bas"><button class="btn" data-a="camCote" id="camC">Retourner</button><button class="decl" data-a="camGo" aria-label="Filmer" ${c.etat=='vue'?'':'disabled'}><i></i></button><span class="mut sm" id="camS">${c.etat=='vue'?MAXV+' secondes maximum, sans le son':'J’ouvre la caméra…'}</span></div>`}</div>`;
  const v=$('#camV');if(v&&c.flux){v.muted=true;v.srcObject=c.flux;v.play().catch(()=>{})}}
@@ -600,7 +600,9 @@ const veOte=v=>{VE=VE.filter(x=>x!=v);envMaj();return veFais('readwrite',s=>s.de
 async function veLit(){if(VUE)return;const l=await veFais('readonly',s=>s.getAll()).catch(()=>[]);for(const v of l||[])if(Date.now()-v.le>VE_JOURS*864e5)veFais('readwrite',s=>s.delete(v.id)).catch(()=>{});else if(!VE.some(x=>x.id==v.id))VE.push(v);envMaj();envVideos()}
 const veMes=()=>VE.filter(v=>v.code==S.code);
 const envT=()=>veMes().some(v=>v.err)?'vidéo à renvoyer':'vidéo en cours…';
-function envE(n){const l=veMes().filter(v=>v.date==S.date&&v.jour==J()&&v.ex==n),k=(S.D.videos||[]).filter(v=>v.d==S.date&&v.j==J()&&v.n==n).length;
+/* on peut se filmer tous les jours : sur un jour pas encore arrivé, la vidéo porte la date d'aujourd'hui */
+const dateV=()=>futur()?auj():S.date;
+function envE(n){const i=dateV(),l=veMes().filter(v=>v.date==i&&v.jour==J()&&v.ex==n),k=(S.D.videos||[]).filter(v=>v.d==i&&v.j==J()&&v.n==n).length;
  return l.map(v=>v.err?`<div class="card stack" style="margin:8px 0"><p><b>Ta vidéo n’est pas partie.</b><br><span class="mut sm">${esc(v.err)}</span></p><div class="duo" style="margin:0"><button class="btn pri" data-a="envRe">Réessayer</button><button class="btn" data-a="envStop" data-v="${v.id}">Effacer</button></div></div>`:'<p class="mut sm" role="status">Ta vidéo est en route. Tu peux continuer.</p>').join('')+(k?`<p class="etat ok sm">${k>1?k+' vidéos envoyées':'Vidéo envoyée'} à ton coach</p>`:'')}
 function envMaj(){if(!S.D)return;const e=$('#envE'),h=$('#etatH');if(e&&S.ex!=null&&ex())e.innerHTML=envE(ex().n);if(h)h.textContent=etatH();document.querySelectorAll('.envP').forEach(p=>p.textContent=efT())}
 async function envVideos(vite){if(veVa||!S.D||!S.code)return;if(vite)VE.forEach(v=>{if(!v.err)v.apres=0});const v=veMes().find(v=>!v.err&&!(v.apres>Date.now()));if(!v||!navigator.onLine)return;
@@ -768,7 +770,7 @@ const A={
  rplus(){A.repos(0,0,Math.min(600,S.rs+1))},rmoins(){A.repos(0,0,Math.max(1,S.rs-1))},rmoi(){wx(ex()).rp=S.rs;$('#dlg').close();render()},
  rcoach(){const e=ex(),s=S.rs,j=J();echange({action:'repos',jour:j,ex:e.n,s},'Je change le repos…',d=>{delete wx(e).rp;recu(d);pret('Repos changé',`${mmss(s)}, ton coach le verra dans sa feuille.`)})},
  film(u,b){const i=idV(u);if(PUB[i])dlg(`<div class="stack film"><h2>${esc(b.dataset.t=='Vidéo du coach'&&S.ex!=null?ex().n:b.dataset.t)}</h2><iframe src="https://drive.google.com/file/d/${i}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(b.dataset.t)}"></iframe><button class="btn pri" data-a="close">Fermer</button></div>`)},
- camera(){if(CAM)return;if(T&&!T.mini){T.mini=true;chrono()}muPause();CAM={ex:ex().n,jour:J(),date:S.date,cote:LS.get('cote','user'),mot:''};camFlux()},
+ camera(){if(CAM)return;if(T&&!T.mini){T.mini=true;chrono()}muPause();CAM={ex:ex().n,jour:J(),date:dateV(),cote:LS.get('cote','user'),mot:''};camFlux()},
  camFermer(){camFin()},camCote(){CAM.cote=CAM.cote=='user'?'environment':'user';LS.set('cote',CAM.cote);camFlux()},camGo(){if(CAM.etat=='film')camArret();else if(CAM.etat=='vue')camFilme()},
  camRefaire(){CAM.mot=$('#camM')?.value||CAM.mot;camFlux()},camEffacer(){camFin();toast('Vidéo effacée. Rien n’a été envoyé.')},
  async camEnvoi(){const c=CAM;if(c.env)return;c.env=1;c.mot=$('#camM').value.trim();const v={id:c.id,code:S.code,date:c.date,jour:c.jour,ex:c.ex,mot:c.mot,type:c.blob.type,blob:c.blob};
